@@ -334,7 +334,11 @@ class MainSectionsMixin:
 
         # Reset loot button
         reset_loot_button = ttk.Button(loot_frame, text="Reset Loot Stats", command=self.reset_loot_stats)
-        reset_loot_button.grid(row=4, column=0, columnspan=4, pady=(10, 0))
+        reset_loot_button.grid(row=4, column=0, columnspan=2, pady=(10, 0))
+
+        # Plot loot records button
+        statistics_button = ttk.Button(loot_frame, text="Plot Loot History", command=self.show_statistics)
+        statistics_button.grid(row=4, column=2, columnspan=2, pady=(10, 0))
 
     def create_log_section(self, parent):
         # Log Frame
