@@ -498,8 +498,18 @@ def _run_attack_cycles():
 
             elif achievement_farm_mode:
                 # Achievement Farm: search for specific building and attack
-                should_pause = perform_achievement_farm_attack()
-                if should_pause:
+                result = perform_achievement_farm_attack()
+                if result == "paused":
+                    continue  # the routine already paused the bot and said why
+
+                if result == "skipped":
+                    runtime.skipped_bases += 1
+                    runtime.root.after(
+                        0, lambda: runtime.gui.update_skipped_stats(runtime.skipped_bases, runtime.attacked_bases)
+                    )
+                    continue  # a skipped base is not an attack
+
+                if result:
                     runtime.paused = True
                     runtime.gui.bot_paused = True
                     runtime.gui.log_message("Bot paused due to full storages. Discord notification sent.")

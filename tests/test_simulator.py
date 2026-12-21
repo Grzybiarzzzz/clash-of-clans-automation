@@ -170,6 +170,29 @@ def test_a_run_leaves_no_trace(monkeypatch):
     assert capture.set_source(None) is None
 
 
+def test_a_bot_that_pauses_itself_ends_the_run(farming):
+    for flag in ("eagle_artillery", "monolith", "xbow", "inferno_tower", "scattershot", "spell_tower"):
+        farming.settings[f"achievement_scan_{flag}"] = False
+    for flag in ("multi_archer_tower", "ricochet_cannon", "firespitter", "multi_gear_tower"):
+        farming.settings[f"achievement_scan_{flag}"] = False
+    farming.profile = "Achievement Farm"
+
+    result = session.run(farming)
+
+    assert (result.ended, result.attacks) == ("paused", 0)
+    assert any("no building types are enabled" in e.detail for e in result.of_kind("log"))
+
+
+def test_achievement_farm_does_not_count_a_skipped_base_as_an_attack(farming):
+    farming.profile = "Achievement Farm"
+    farming.time_limit = 15
+
+    result = session.run(farming)
+
+    assert (result.ended, result.attacks) == ("time limit", 0)
+    assert result.skipped >= 1
+
+
 # --- the clock ---------------------------------------------------------------------------------
 
 

@@ -9,6 +9,7 @@ import pyautogui
 import config
 from coc_bot import runtime
 from coc_bot.attacks.common import skip_base
+from coc_bot.controls import pause_bot
 from coc_bot.discord_log import send_discord_debug_log
 from coc_bot.geometry import find_building_clusters, get_cluster_center
 from coc_bot.humanized_input import fast_click
@@ -19,7 +20,11 @@ from coc_bot.vision.screens import wait_for_attack_screen_ready
 
 
 def perform_achievement_farm_attack():
-    """Perform Achievement Farm attack with 3 targeting modes: Target, Clumps, First Detected"""
+    """Perform Achievement Farm attack with 3 targeting modes: Target, Clumps, First Detected
+
+    Returns "skipped" when the base had nothing to attack, "paused" when the routine paused
+    the bot, and False after a completed attack.
+    """
     print("=== ENTERING ACHIEVEMENT FARM MODE ===")
     send_discord_debug_log("=== ENTERING ACHIEVEMENT FARM MODE ===")
     runtime.gui.log_message("Achievement Farm mode activated")
@@ -67,9 +72,8 @@ def perform_achievement_farm_attack():
 
     if not enabled_buildings:
         print("[ACH FARM] ERROR: No buildings enabled for scanning! Please enable at least one building type.")
-        runtime.gui.log_message("No buildings enabled - aborting")
-        send_discord_debug_log("Achievement Farm: No buildings enabled for scanning", "ERROR")
-        return False
+        pause_bot("no building types are enabled for Achievement Farm")
+        return "paused"
 
     print(f"Targeting Mode: {target_mode.replace('_', ' ').title()}")
     print(f"Priority target: {priority_building.replace('_', ' ').title()}")
@@ -85,7 +89,7 @@ def perform_achievement_farm_attack():
         send_discord_debug_log("Achievement Farm: Attack screen timeout - skipping", "WARNING")
         runtime.gui.log_message("Achievement Farm: Attack screen timeout - skipping")
         skip_base()
-        return False
+        return "skipped"
 
     # Attack screen verified ready, preparing to scan...
     print("[ACH FARM] Attack screen ready, preparing to scan...")
@@ -122,8 +126,7 @@ def perform_achievement_farm_attack():
             time.sleep(0.3)
             fast_click(*config.RETURN_BUTTON)
             time.sleep(1.5)
-            runtime.skipped_bases += 1
-            return False
+            return "skipped"
 
         # Try each building in priority order
         overlay_clear()  # Clear overlay before scanning
@@ -154,8 +157,7 @@ def perform_achievement_farm_attack():
             # Skip base and continue searching
             fast_click(*config.SKIP_BUTTON)
             time.sleep(config.SKIP_DELAY)
-            runtime.skipped_bases += 1
-            return False  # Continue to next base
+            return "skipped"
 
     elif target_mode == "first_detected":
         # MODE 3: First Detected - FAST MODE: Stop scanning as soon as ANY building is found (PRIORITY ORDER)
@@ -197,8 +199,7 @@ def perform_achievement_farm_attack():
             # Skip base and continue searching
             fast_click(*config.SKIP_BUTTON)
             time.sleep(config.SKIP_DELAY)
-            runtime.skipped_bases += 1
-            return False
+            return "skipped"
 
     else:  # target_mode == 'clumps'
         # MODE 2: Clumps - Look for clusters, prefer priority building if no cluster
@@ -216,8 +217,7 @@ def perform_achievement_farm_attack():
             # Skip base and continue searching
             fast_click(*config.SKIP_BUTTON)
             time.sleep(config.SKIP_DELAY)
-            runtime.skipped_bases += 1
-            return False  # Continue to next base
+            return "skipped"
 
         # Combine all buildings into single list with type labels
         combined_buildings = []
