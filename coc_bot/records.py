@@ -90,19 +90,23 @@ def loot_totals():
     return {resource: sum(row[resource] for row in loot) for resource in ("gold", "elixir", "dark_elixir")}
 
 
-def _by_day(records, days, summarise):
-    """One summary per day that has records, oldest first. ``days`` None means all of them."""
+WEEKLY_FROM_DAYS = 120  # longer histories are summarised per week: single days turn into noise
+
+
+def history(days=None):
+    """Summaries of the three files per day, or per week when they span a long time.
+
+    ``days`` limits them to the most recent days; None means everything. Returns the unit
+    ("day" or "week") and, for each file, one entry per day or week that has records. The
+    date of a week is its Monday.
+    """
     since = None if days is None else (datetime.now() - timedelta(days=days - 1)).date()
-    grouped = defaultdict(list)
-    for record in records:
-        day = record["time"].date()
-        if since is None or day >= since:
-            grouped[day].append(record)
-    return [{"date": day.isoformat(), "attacks": len(rows), **summarise(rows)} for day, rows in sorted(grouped.items())]
-
-
-def daily_history(days=None):
-    """Per-day summaries of the three files, for the charts in the web panel."""
+    files = {
+        name: [row for row in rows if since is None or row["time"].date() >= since]
+        for name, rows in (("loot", read_loot()), ("sbarb", read_sbarb()), ("bb_gold", read_bb_gold()))
+    }
+    dates = [row["time"].date() for rows in files.values() for row in rows]
+    weekly = bool(dates) and (max(dates) - min(dates)).days >= WEEKLY_FROM_DAYS
 
     def loot(rows):
         return {resource: sum(row[resource] for row in rows) for resource in ("gold", "elixir", "dark_elixir")}
@@ -121,8 +125,19 @@ def daily_history(days=None):
             "average_stars": round(mean(row["stars"] for row in rows), 2),
         }
 
+    def summarise(rows, summary):
+        periods = defaultdict(list)
+        for row in rows:
+            day = row["time"].date()
+            periods[day - timedelta(days=day.weekday()) if weekly else day].append(row)
+        return [
+            {"date": start.isoformat(), "attacks": len(rows), **summary(rows)}
+            for start, rows in sorted(periods.items())
+        ]
+
     return {
-        "loot": _by_day(read_loot(), days, loot),
-        "sbarb": _by_day(read_sbarb(), days, sbarb),
-        "bb_gold": _by_day(read_bb_gold(), days, bb_gold),
+        "unit": "week" if weekly else "day",
+        "loot": summarise(files["loot"], loot),
+        "sbarb": summarise(files["sbarb"], sbarb),
+        "bb_gold": summarise(files["bb_gold"], bb_gold),
     }

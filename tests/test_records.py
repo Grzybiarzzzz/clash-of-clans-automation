@@ -72,8 +72,9 @@ def test_the_history_has_one_summary_per_day():
         "1,12,2026-01-31 23:59:59",
     )
 
-    history = records.daily_history()
+    history = records.history()
 
+    assert history["unit"] == "day"
     assert history["sbarb"] == [
         {"date": "2026-01-31", "attacks": 1, "median_seconds": 12, "success_rate": None},
         {"date": "2026-02-01", "attacks": 3, "median_seconds": 20, "success_rate": 0.6667},
@@ -86,9 +87,29 @@ def test_the_history_can_be_limited_to_recent_days():
     rows = [f"{(now - timedelta(days=age)):{records.TIMESTAMP_FORMAT}},1,10,20,1,130" for age in (0, 6, 7)]
     write(records.LOOT_CSV, ",".join(records.LOOT_COLUMNS), *rows)
 
-    assert len(records.daily_history(days=7)["loot"]) == 2
-    assert len(records.daily_history(days=1)["loot"]) == 1
-    assert len(records.daily_history()["loot"]) == 3
+    assert len(records.history(days=7)["loot"]) == 2
+    assert len(records.history(days=1)["loot"]) == 1
+    assert len(records.history()["loot"]) == 3
+
+
+def test_a_long_history_is_summarised_per_week():
+    write(
+        records.LOOT_CSV,
+        ",".join(records.LOOT_COLUMNS),
+        "2026-01-05 10:00:00,1,10,20,1,130",  # Monday
+        "2026-01-11 10:00:00,2,10,20,1,130",  # Sunday of the same week
+        "2026-01-12 10:00:00,3,10,20,1,130",
+        "2026-06-03 10:00:00,1,10,20,1,130",
+    )
+
+    history = records.history()
+
+    assert history["unit"] == "week"
+    assert [(week["date"], week["attacks"]) for week in history["loot"]] == [
+        ("2026-01-05", 2),
+        ("2026-01-12", 1),
+        ("2026-06-01", 1),
+    ]
 
 
 # --- the statistics panel --------------------------------------------------------------------

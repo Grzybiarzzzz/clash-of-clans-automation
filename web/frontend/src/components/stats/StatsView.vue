@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useBotState } from '../../composables/useBotState'
+import HistoryCharts from './HistoryCharts.vue'
 
 const { state } = useBotState()
 
@@ -111,27 +112,7 @@ const lootStats = computed(() => [
       </div>
     </div>
 
-    <!-- Charts Coming Soon -->
-    <div class="bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-xl border border-blue-500/30 p-6 md:p-8">
-      <div class="text-center">
-        <div class="text-4xl md:text-5xl mb-3 md:mb-4">📈</div>
-        <h3 class="text-lg md:text-xl font-semibold text-white">Charts Coming Soon</h3>
-        <p class="text-sm md:text-base text-gray-300 mt-2 max-w-md mx-auto">
-          Interactive charts for loot history, trophy progression, and attack statistics will be available in a future update.
-        </p>
-        <div class="mt-4 md:mt-6 flex flex-col sm:flex-row justify-center gap-2 md:gap-4">
-          <div class="bg-gray-800/50 rounded-lg px-3 md:px-4 py-2 text-xs md:text-sm text-gray-400">
-            Loot over time
-          </div>
-          <div class="bg-gray-800/50 rounded-lg px-3 md:px-4 py-2 text-xs md:text-sm text-gray-400">
-            Trophy history
-          </div>
-          <div class="bg-gray-800/50 rounded-lg px-3 md:px-4 py-2 text-xs md:text-sm text-gray-400">
-            Attack patterns
-          </div>
-        </div>
-      </div>
-    </div>
+    <HistoryCharts />
 
     <!-- Data Files Info -->
     <div class="bg-gray-800 rounded-xl border border-gray-700 p-3 md:p-4">
@@ -147,15 +128,15 @@ const lootStats = computed(() => [
         <div class="flex items-start gap-2 md:gap-3 text-gray-300">
           <span class="w-2 h-2 bg-blue-500 rounded-full mt-1"></span>
           <div class="flex-1 break-all">
-            <code class="bg-gray-700 px-2 py-0.5 rounded text-xs">data/trophy_history.csv</code>
-            <span class="text-gray-500 block sm:inline sm:ml-1">- Trophy progression</span>
+            <code class="bg-gray-700 px-2 py-0.5 rounded text-xs">data/bb_gold_time.csv</code>
+            <span class="text-gray-500 block sm:inline sm:ml-1">- Builder Base gold timing</span>
           </div>
         </div>
         <div class="flex items-start gap-2 md:gap-3 text-gray-300">
           <span class="w-2 h-2 bg-purple-500 rounded-full mt-1"></span>
           <div class="flex-1 break-all">
             <code class="bg-gray-700 px-2 py-0.5 rounded text-xs">data/sbarb_time.csv</code>
-            <span class="text-gray-500 block sm:inline sm:ml-1">- SGoblin Farm timing</span>
+            <span class="text-gray-500 block sm:inline sm:ml-1">- Super Barbarian farm timing</span>
           </div>
         </div>
       </div>

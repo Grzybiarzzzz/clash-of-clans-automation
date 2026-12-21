@@ -96,7 +96,7 @@ const currentModeText = computed(() => {
 </script>
 
 <template>
-  <footer class="fixed bottom-0 left-0 lg:left-48 right-0 bg-gray-800 border-t border-gray-700 px-3 md:px-6 py-3 md:py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] z-50 relative">
+  <footer class="fixed bottom-0 left-0 lg:left-48 right-0 bg-gray-800 border-t border-gray-700 px-3 md:px-6 py-3 md:py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] z-50">
     <!-- Start Menu Overlay -->
     <div
       v-if="showStartMenu"

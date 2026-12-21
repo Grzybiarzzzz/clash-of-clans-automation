@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from coc_bot import records
 from coc_bot.bot_state import BotStateManager
 from web.server import app
 
@@ -86,3 +87,26 @@ def test_a_page_from_another_site_cannot_open_the_control_socket(client):
 def test_the_local_web_gui_can_open_the_control_socket(client):
     with client.websocket_connect("/ws", headers={"Origin": "http://localhost:8000"}) as websocket:
         assert websocket.receive_json()["type"] == "state_update"
+
+
+# --- statistics ------------------------------------------------------------------------------
+
+
+def test_the_statistics_history_is_empty_before_the_first_attack(client, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    response = client.get("/api/stats/history")
+
+    assert response.status_code == 200
+    assert response.json() == {"unit": "day", "loot": [], "sbarb": [], "bb_gold": []}
+
+
+def test_the_statistics_history_can_be_limited_to_recent_days(client, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    records.append_row(records.LOOT_CSV, records.LOOT_COLUMNS, ["2020-01-01 10:00:00", 1, 10, 20, 3, 330])
+
+    assert client.get("/api/stats/history").json()["loot"] == [
+        {"date": "2020-01-01", "attacks": 1, "gold": 10, "elixir": 20, "dark_elixir": 3}
+    ]
+    assert client.get("/api/stats/history?days=7").json()["loot"] == []
+    assert client.get("/api/stats/history?days=0").status_code == 422
