@@ -1,0 +1,36 @@
+{
+  "description": "One derank attack. The screens are plain backgrounds with the buttons the bot looks for.",
+  "profile": "Derank",
+  "attacks": 1,
+  "start": "home",
+  "scenes": {
+    "home": {
+      "patches": [{"image": "../../../screenshots/reference/reinforcements/army_button.png", "at": [60, 1080]}],
+      "on": [{"click": [41, 1205, 234, 1389], "go": "attack menu"}]
+    },
+    "attack menu": {
+      "on": [{"click": [283, 960, 483, 1060], "go": "army"}]
+    },
+    "army": {
+      "on": [{"click": [2000, 1170, 2320, 1290], "go": "clouds"}]
+    },
+    "clouds": {
+      "patches": [{"fill": [225, 230, 235], "region": [0, 0, 2560, 1440]}],
+      "on": [{"after": 2.5, "go": "opponent"}]
+    },
+    "opponent": {
+      "patches": [
+        {"image": "../../../screenshots/reference/attack/surrender.png", "at": [40, 1105]},
+        {"image": "../../../assets/alt_hotkey_template.png", "at": [522, 1273]}
+      ],
+      "on": [{"click": [40, 1105, 257, 1160], "go": "confirm surrender"}]
+    },
+    "confirm surrender": {
+      "on": [{"click": [1380, 850, 1640, 950], "go": "result"}]
+    },
+    "result": {
+      "patches": [{"image": "../../../screenshots/reference/builder_base/return_home.png", "at": [1160, 1170]}],
+      "on": [{"click": [1160, 1170, 1400, 1274], "go": "home"}]
+    }
+  }
+}
