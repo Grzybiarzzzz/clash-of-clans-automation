@@ -8,6 +8,7 @@ from typing import Set, Optional
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from coc_bot import settings_file
 from web.origin import is_allowed_origin
 
 
@@ -131,38 +132,11 @@ async def websocket_endpoint(websocket: WebSocket):
                 key = data.get("data", {}).get("key")
                 value = data.get("data", {}).get("value")
                 if key:
-                    # Special handling for active_storage_preset - copy preset values to global settings
                     if key == "active_storage_preset":
-                        import json
-
-                        try:
-                            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                                settings = json.load(f)
-
-                            if "storage_presets" in settings and value in settings["storage_presets"]:
-                                preset = settings["storage_presets"][value]
-
-                                # Update global settings with preset values
-                                settings["active_storage_preset"] = value
-                                settings["max_gold_storage"] = preset["max_gold_storage"]
-                                settings["max_elixir_storage"] = preset["max_elixir_storage"]
-                                settings["max_dark_elixir_storage"] = preset["max_dark_elixir_storage"]
-                                settings["max_bb_gold_storage"] = preset.get("max_bb_gold_storage", 5000000)
-                                settings["max_bb_elixir_storage"] = preset.get("max_bb_elixir_storage", 5000000)
-
-                                # Save to JSON
-                                with open("data/bot_settings.json", "w", encoding="utf-8") as f:
-                                    json.dump(settings, f, indent=2)
-
-                                # Update state manager with all changed values
-                                state.set("active_storage_preset", value)
-                                state.set("max_gold_storage", preset["max_gold_storage"])
-                                state.set("max_elixir_storage", preset["max_elixir_storage"])
-                                state.set("max_dark_elixir_storage", preset["max_dark_elixir_storage"])
-                                state.set("max_bb_gold_storage", preset.get("max_bb_gold_storage", 5000000))
-                                state.set("max_bb_elixir_storage", preset.get("max_bb_elixir_storage", 5000000))
-                        except Exception as e:
-                            print(f"[WebSocket] Error applying storage preset: {e}")
+                        # A preset also replaces the storage capacities it holds
+                        preset = settings_file.activate_storage_preset(value)
+                        if preset is not None:
+                            state.update({key: value, **preset})
                     else:
                         state.set(key, value)
 

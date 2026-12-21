@@ -268,26 +268,28 @@ class StateSyncMixin:
 
                 # Global settings (sync from Web GUI)
                 elif key == "reinforcements_enabled":
-                    self.reinforcements_var.set(bool(value))
-                    self.save_settings()
+                    self.global_reinforcements_var.set(bool(value))
+                    self.save_global_settings()
                 elif key == "skip_on_th_fail":
                     self.skip_on_th_fail_var.set(bool(value))
-                    self.save_settings()
+                    self.save_global_settings()
                 elif key == "parallel_scanning":
                     self.parallel_scanning = bool(value)
                     self.achievement_parallel_scan_var.set(bool(value))
                     self.save_settings()
+                    self.save_global_settings()
                 elif key == "gpu_scanning":
                     self.gpu_scanning = bool(value)
-                    self.save_settings()
+                    self.gpu_scanning_var.set(bool(value))
+                    self.save_global_settings()
                 elif key == "overlay_enabled":
-                    self.overlay_enabled = bool(value)
-                    self.save_settings()
+                    self.overlay_enabled_var.set(bool(value))
+                    self.toggle_overlay()
                 elif key == "overlay_hide_low_conf":
-                    self.overlay_hide_low_conf = bool(value)
-                    self.save_settings()
+                    self.overlay_hide_low_conf_var.set(bool(value))
+                    self.save_global_settings()
                 elif key == "auto_pause_enabled":
-                    self.auto_pause_enabled_var.set(bool(value))
+                    self.auto_pause_var.set(bool(value))
                     self.save_settings()
                 elif key == "break_interval":
                     self.break_interval_var.set(int(value))
@@ -387,19 +389,13 @@ class StateSyncMixin:
                     ],
                 ),
                 # Global settings
-                "reinforcements_enabled": getattr(self, "reinforcements_var", tk.BooleanVar()).get()
-                if hasattr(self, "reinforcements_var")
-                else False,
-                "skip_on_th_fail": getattr(self, "skip_on_th_fail_var", tk.BooleanVar()).get()
-                if hasattr(self, "skip_on_th_fail_var")
-                else True,
+                "reinforcements_enabled": self.global_reinforcements_var.get(),
+                "skip_on_th_fail": self.skip_on_th_fail_var.get(),
                 "parallel_scanning": getattr(self, "parallel_scanning", False),
                 "gpu_scanning": getattr(self, "gpu_scanning", False),
                 "overlay_enabled": getattr(self, "overlay_enabled", False),
                 "overlay_hide_low_conf": getattr(self, "overlay_hide_low_conf", False),
-                "auto_pause_enabled": getattr(self, "auto_pause_enabled_var", tk.BooleanVar()).get()
-                if hasattr(self, "auto_pause_enabled_var")
-                else False,
+                "auto_pause_enabled": self.auto_pause_var.get(),
                 "break_interval": getattr(self, "break_interval_var", tk.IntVar()).get()
                 if hasattr(self, "break_interval_var")
                 else 60,
