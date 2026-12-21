@@ -1,6 +1,5 @@
 """Super Barbarian farming routine."""
 
-import os
 import random
 import threading
 import time
@@ -10,7 +9,7 @@ import keyboard
 import pyautogui
 
 import config
-from coc_bot import runtime
+from coc_bot import records, runtime
 from coc_bot.attacks.common import skip_base
 from coc_bot.attacks.sbarb_stages import (
     cast_spells_after_deployment,
@@ -525,8 +524,7 @@ def handle_sbarb_farm_mode():
     attack_duration = attack_end_time - attack_start_time
 
     # Save to data/sbarb_time.csv with achievement building destruction tracking
-    csv_file = "data/sbarb_time.csv"
-    file_exists = os.path.exists(csv_file)
+    csv_file = records.SBARB_CSV
 
     # Format building name for CSV (only if all spells completed, otherwise blank)
     building_name_display = building_destroyed.replace("_", " ").title() if spells_completed else ""
@@ -540,21 +538,17 @@ def handle_sbarb_farm_mode():
         attack_outcome = "Failed (timeout)"
 
     try:
-        import csv
-
-        with open(csv_file, "a", newline="") as f:
-            writer = csv.writer(f)
-            if not file_exists:
-                writer.writerow(["Loop #", "Duration (seconds)", "Timestamp", "Building Destroyed", "Outcome"])
-            writer.writerow(
-                [
-                    runtime.loop_count + 1,
-                    f"{attack_duration:.2f}",
-                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    building_name_display,
-                    attack_outcome,
-                ]
-            )
+        records.append_row(
+            csv_file,
+            records.SBARB_COLUMNS,
+            [
+                runtime.loop_count + 1,
+                f"{attack_duration:.2f}",
+                datetime.now().strftime(records.TIMESTAMP_FORMAT),
+                building_name_display,
+                attack_outcome,
+            ],
+        )
     except Exception as e:
         print(f"[SBARB FARM] Error saving timing to CSV: {e}")
         send_discord_debug_log(f"SBarb Farm: Error saving timing - {e}", "WARNING")

@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from coc_bot import runtime
+from coc_bot.queue_manager import QueueManager, schedule_with_task
 
 
 class QueuePanelMixin:
@@ -550,26 +551,17 @@ class QueuePanelMixin:
                 }
 
             # Add or update task
-            settings = self.get_settings()
-            schedule = settings.get("manual_mode_schedule", [])
-
-            if mode == "add":
-                schedule.append(task)
-                print(f"[GUI] Added task to manual schedule: {task}")
-            else:  # edit
-                if 0 <= task_index < len(schedule):
-                    schedule[task_index] = task
-                    print(f"[GUI] Updated task in manual schedule: {task}")
+            schedule = schedule_with_task(self.manual_mode_schedule, task, None if mode == "add" else task_index)
 
             # Validate schedule
-            from coc_bot.queue_manager import QueueManager
-
             is_valid, error_msg = QueueManager(self).validate_manual_schedule(schedule)
 
             if not is_valid:
                 messagebox.showerror("Invalid Schedule", f"Cannot save task:\n\n{error_msg}")
                 return
 
+            self.manual_mode_schedule = schedule
+            print(f"[GUI] Saved task in manual schedule: {task}")
             self.save_global_settings()
             self.refresh_manual_schedule_display()
             dialog.destroy()

@@ -1,8 +1,54 @@
 """Reading, validating, saving and applying settings, profiles and storage presets."""
 
-import json
+import copy
 import tkinter as tk
 from tkinter import messagebox
+
+from coc_bot import settings_file
+from coc_bot.settings_file import DEFAULT_STORAGE_PRESET
+
+DEFAULT_CUSTOM_PROFILE = {
+    "min_resources": 1200000,
+    "max_th_level": 15,
+    "troop_counts": [7, 8, 0, 0, 0, 0, 0],
+    "auto_pause_enabled": True,
+    "break_interval": 45,
+    "break_duration": 5,
+    "lightning_damage": 300,
+    "ad_target_mode": "level",
+    "attack_side_mode": "random",
+    "queen_ability_timing": 15,
+    "king_ability_timing": 15,
+    "warden_ability_timing": 15,
+    "rc_ability_timing": 15,
+    "description": "Custom settings - modify as needed",
+}
+
+# What a settings file must contain besides the profiles; missing keys are filled in on load
+DEFAULT_SETTINGS = {
+    "current_profile": "Custom",
+    "reinforcements_enabled": False,
+    "night_mode": False,
+    "use_second_monitor": False,
+    "queue_enabled": False,
+    "queue_mode": "smart",
+    "smart_mode_config": {
+        "main_base_mode": "SBarb Farm",
+        "storage_targets": {
+            "wait_for_de": False,
+            "gold_threshold": 100,
+            "elixir_threshold": 100,
+            "de_threshold": 100,
+        },
+        "bb_auto_select_enabled": True,
+        "bb_gold_elixir_ratio": 3.0,
+        "after_bb_behavior": "stop",
+    },
+    "manual_mode_schedule": [],
+    "achievement_farm_end_config": {"enabled": False, "duration_minutes": 20},
+    "storage_presets": {"main": DEFAULT_STORAGE_PRESET, "alt": DEFAULT_STORAGE_PRESET},
+    "active_storage_preset": "main",
+}
 
 
 class SettingsIOMixin:
@@ -100,53 +146,44 @@ class SettingsIOMixin:
                 "bb_gold_try_3_stars": self.bb_gold_try_3_stars_var.get(),
             }
 
-            # Load existing file data
-            try:
-                with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                    file_data = json.load(f)
-            except Exception:
-                file_data = {}
+            # Update the file, keeping everything that is not set here
+            with settings_file.edit() as file_data:
+                # Initialize profiles if not present
+                if "profiles" not in file_data:
+                    file_data["profiles"] = {}
 
-            # Initialize profiles if not present
-            if "profiles" not in file_data:
-                file_data["profiles"] = {}
+                # Update the current profile's settings
+                file_data["profiles"][self.current_profile] = profile_settings
+                file_data["current_profile"] = self.current_profile
+                # Save global max storage settings
+                file_data["max_gold_storage"] = int(self.max_gold_storage_var.get())
+                file_data["max_elixir_storage"] = int(self.max_elixir_storage_var.get())
+                file_data["max_dark_elixir_storage"] = int(self.max_dark_elixir_storage_var.get())
+                file_data["max_bb_gold_storage"] = int(self.max_bb_gold_storage_var.get())
+                file_data["max_bb_elixir_storage"] = int(self.max_bb_elixir_storage_var.get())
+                file_data["bb_collect_interval"] = int(self.bb_collect_interval_var.get())
 
-            # Update the current profile's settings
-            file_data["profiles"][self.current_profile] = profile_settings
-            file_data["current_profile"] = self.current_profile
-            # Save global max storage settings
-            file_data["max_gold_storage"] = int(self.max_gold_storage_var.get())
-            file_data["max_elixir_storage"] = int(self.max_elixir_storage_var.get())
-            file_data["max_dark_elixir_storage"] = int(self.max_dark_elixir_storage_var.get())
-            file_data["max_bb_gold_storage"] = int(self.max_bb_gold_storage_var.get())
-            file_data["max_bb_elixir_storage"] = int(self.max_bb_elixir_storage_var.get())
-            file_data["bb_collect_interval"] = int(self.bb_collect_interval_var.get())
-
-            # Save queue system settings
-            queue_enabled_value = self.queue_enabled_var.get()
-            print(f"[SAVE_SETTINGS] Saving queue_enabled: {queue_enabled_value}")
-            file_data["queue_enabled"] = queue_enabled_value
-            file_data["queue_mode"] = self.queue_mode_var.get()
-            file_data["smart_mode_config"] = {
-                "main_base_mode": self.smart_main_mode_var.get(),
-                "storage_targets": {
-                    "wait_for_de": self.smart_wait_de_var.get(),
-                    "gold_threshold": int(self.smart_gold_threshold_var.get()),
-                    "elixir_threshold": int(self.smart_elixir_threshold_var.get()),
-                    "de_threshold": int(self.smart_de_threshold_var.get()),
-                },
-                "bb_auto_select_enabled": self.smart_bb_auto_var.get(),
-                "bb_gold_elixir_ratio": float(self.smart_bb_ratio_var.get()),
-                "after_bb_behavior": self.smart_after_bb_var.get(),
-            }
-            file_data["achievement_farm_end_config"] = {
-                "enabled": self.achievement_end_enabled_var.get(),
-                "duration_minutes": int(self.achievement_end_duration_var.get()),
-            }
-
-            # Save to file
-            with open("data/bot_settings.json", "w", encoding="utf-8") as f:
-                json.dump(file_data, f, indent=2)
+                # Save queue system settings
+                queue_enabled_value = self.queue_enabled_var.get()
+                print(f"[SAVE_SETTINGS] Saving queue_enabled: {queue_enabled_value}")
+                file_data["queue_enabled"] = queue_enabled_value
+                file_data["queue_mode"] = self.queue_mode_var.get()
+                file_data["smart_mode_config"] = {
+                    "main_base_mode": self.smart_main_mode_var.get(),
+                    "storage_targets": {
+                        "wait_for_de": self.smart_wait_de_var.get(),
+                        "gold_threshold": int(self.smart_gold_threshold_var.get()),
+                        "elixir_threshold": int(self.smart_elixir_threshold_var.get()),
+                        "de_threshold": int(self.smart_de_threshold_var.get()),
+                    },
+                    "bb_auto_select_enabled": self.smart_bb_auto_var.get(),
+                    "bb_gold_elixir_ratio": float(self.smart_bb_ratio_var.get()),
+                    "after_bb_behavior": self.smart_after_bb_var.get(),
+                }
+                file_data["achievement_farm_end_config"] = {
+                    "enabled": self.achievement_end_enabled_var.get(),
+                    "duration_minutes": int(self.achievement_end_duration_var.get()),
+                }
 
             # Update internal profiles
             self.profiles[self.current_profile] = profile_settings
@@ -164,56 +201,26 @@ class SettingsIOMixin:
         preset_name = self.storage_preset_var.get()
 
         try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings = json.load(f)
-
-            if "storage_presets" in settings and preset_name in settings["storage_presets"]:
-                preset = settings["storage_presets"][preset_name]
-
-                # Update the storage values
-                self.max_gold_storage_var.set(str(preset["max_gold_storage"]))
-                self.max_elixir_storage_var.set(str(preset["max_elixir_storage"]))
-                self.max_dark_elixir_storage_var.set(str(preset["max_dark_elixir_storage"]))
-                self.max_bb_gold_storage_var.set(str(preset.get("max_bb_gold_storage", 5000000)))
-                self.max_bb_elixir_storage_var.set(str(preset.get("max_bb_elixir_storage", 5000000)))
-
-                # Update active preset in settings
-                settings["active_storage_preset"] = preset_name
-                settings["max_gold_storage"] = preset["max_gold_storage"]
-                settings["max_elixir_storage"] = preset["max_elixir_storage"]
-                settings["max_dark_elixir_storage"] = preset["max_dark_elixir_storage"]
-                settings["max_bb_gold_storage"] = preset.get("max_bb_gold_storage", 5000000)
-                settings["max_bb_elixir_storage"] = preset.get("max_bb_elixir_storage", 5000000)
-
-                with open("data/bot_settings.json", "w", encoding="utf-8") as f:
-                    json.dump(settings, f, indent=2)
-
+            preset = settings_file.activate_storage_preset(preset_name)
+            if preset is not None:
+                for key, value in preset.items():
+                    getattr(self, f"{key}_var").set(str(value))
                 self.log_message(f"Loaded storage preset: {preset_name}")
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load preset: {e}")
+
+    def _current_storage_values(self):
+        """The storage capacities entered in the GUI."""
+        return {key: int(getattr(self, f"{key}_var").get()) for key in DEFAULT_STORAGE_PRESET}
 
     def save_storage_preset(self):
         """Save current storage values to the selected preset"""
         preset_name = self.storage_preset_var.get()
 
         try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings = json.load(f)
-
-            if "storage_presets" not in settings:
-                settings["storage_presets"] = {}
-
-            # Update preset with current values
-            settings["storage_presets"][preset_name] = {
-                "max_gold_storage": int(self.max_gold_storage_var.get()),
-                "max_elixir_storage": int(self.max_elixir_storage_var.get()),
-                "max_dark_elixir_storage": int(self.max_dark_elixir_storage_var.get()),
-                "max_bb_gold_storage": int(self.max_bb_gold_storage_var.get()),
-                "max_bb_elixir_storage": int(self.max_bb_elixir_storage_var.get()),
-            }
-
-            with open("data/bot_settings.json", "w", encoding="utf-8") as f:
-                json.dump(settings, f, indent=2)
+            values = self._current_storage_values()
+            with settings_file.edit() as settings:
+                settings.setdefault("storage_presets", {})[preset_name] = values
 
             self.log_message(f"Saved storage preset: {preset_name}")
             messagebox.showinfo("Success", f"Preset '{preset_name}' saved!")
@@ -229,28 +236,13 @@ class SettingsIOMixin:
             return
 
         try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings = json.load(f)
-
-            if "storage_presets" not in settings:
-                settings["storage_presets"] = {}
-
-            # Check if preset already exists
-            if preset_name in settings["storage_presets"]:
+            if preset_name in settings_file.load().get("storage_presets", {}):
                 messagebox.showerror("Error", f"Preset '{preset_name}' already exists!")
                 return
 
-            # Create new preset with current values
-            settings["storage_presets"][preset_name] = {
-                "max_gold_storage": int(self.max_gold_storage_var.get()),
-                "max_elixir_storage": int(self.max_elixir_storage_var.get()),
-                "max_dark_elixir_storage": int(self.max_dark_elixir_storage_var.get()),
-                "max_bb_gold_storage": int(self.max_bb_gold_storage_var.get()),
-                "max_bb_elixir_storage": int(self.max_bb_elixir_storage_var.get()),
-            }
-
-            with open("data/bot_settings.json", "w", encoding="utf-8") as f:
-                json.dump(settings, f, indent=2)
+            values = self._current_storage_values()
+            with settings_file.edit() as settings:
+                settings.setdefault("storage_presets", {})[preset_name] = values
 
             # Update dropdowns
             self.update_storage_preset_dropdown()
@@ -279,15 +271,10 @@ class SettingsIOMixin:
             return
 
         try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings = json.load(f)
+            with settings_file.edit() as settings:
+                deleted = settings.get("storage_presets", {}).pop(preset_name, None)
 
-            if "storage_presets" in settings and preset_name in settings["storage_presets"]:
-                del settings["storage_presets"][preset_name]
-
-                with open("data/bot_settings.json", "w", encoding="utf-8") as f:
-                    json.dump(settings, f, indent=2)
-
+            if deleted is not None:
                 # Update dropdowns and select first preset
                 self.update_storage_preset_dropdown()
                 self.update_storage_full_preset_dropdown()
@@ -307,8 +294,7 @@ class SettingsIOMixin:
     def update_storage_preset_dropdown(self):
         """Update the storage preset dropdown with current presets"""
         try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings = json.load(f)
+            settings = settings_file.load()
 
             if "storage_presets" in settings:
                 preset_names = list(settings["storage_presets"].keys())
@@ -319,8 +305,7 @@ class SettingsIOMixin:
     def update_storage_full_preset_dropdown(self):
         """Update the storage full preset dropdown with current presets"""
         try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings = json.load(f)
+            settings = settings_file.load()
 
             if "storage_presets" in settings:
                 preset_names = list(settings["storage_presets"].keys())
@@ -341,248 +326,53 @@ class SettingsIOMixin:
 
     def get_storage_presets(self):
         """Get storage presets from settings file for state sync"""
-        try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings = json.load(f)
-            return settings.get(
-                "storage_presets",
-                {
-                    "main": {
-                        "max_gold_storage": 18000000,
-                        "max_elixir_storage": 14000000,
-                        "max_dark_elixir_storage": 240000,
-                        "max_bb_gold_storage": 5000000,
-                        "max_bb_elixir_storage": 5000000,
-                    },
-                    "alt": {
-                        "max_gold_storage": 18000000,
-                        "max_elixir_storage": 14000000,
-                        "max_dark_elixir_storage": 240000,
-                        "max_bb_gold_storage": 5000000,
-                        "max_bb_elixir_storage": 5000000,
-                    },
-                },
-            )
-        except Exception:
-            return {}
+        return settings_file.load().get("storage_presets") or copy.deepcopy(DEFAULT_SETTINGS["storage_presets"])
 
     def load_settings(self):
         """Load settings from file, including all profiles and global settings"""
-        try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings = json.load(f)
+        settings = settings_file.load()
+        first_run = not settings
 
-            # Get hard-coded profiles
-            hardcoded_profiles = self.get_hardcoded_profiles()
+        for key, default in DEFAULT_SETTINGS.items():
+            settings.setdefault(key, copy.deepcopy(default))
 
-            # Initialize profiles with hard-coded defaults
-            profiles = hardcoded_profiles.copy()
+        # Hard-coded profiles, with any user modifications from the file on top
+        profiles = self.get_hardcoded_profiles().copy()
+        saved_profiles = settings.get("profiles", {})
+        for profile_name, profile_settings in profiles.items():
+            profile_settings.update(saved_profiles.get(profile_name, {}))
+        profiles["Custom"] = saved_profiles.get("Custom") or copy.deepcopy(DEFAULT_CUSTOM_PROFILE)
 
-            # Add Custom profile (load from file if exists, otherwise use default)
-            if "profiles" in settings and "Custom" in settings["profiles"]:
-                profiles["Custom"] = settings["profiles"]["Custom"]
-            else:
-                profiles["Custom"] = {
-                    "min_resources": 1200000,
-                    "max_th_level": 15,
-                    "troop_counts": [7, 8, 0, 0, 0, 0, 0],
-                    "auto_pause_enabled": True,
-                    "break_interval": 45,
-                    "break_duration": 5,
-                    "lightning_damage": 300,
-                    "ad_target_mode": "level",
-                    "attack_side_mode": "random",
-                    "queen_ability_timing": 15,
-                    "king_ability_timing": 15,
-                    "warden_ability_timing": 15,
-                    "rc_ability_timing": 15,
-                    "description": "Custom settings - modify as needed",
-                }
-
-            # Update hard-coded profiles with any user modifications from JSON
-            if "profiles" in settings:
-                for profile_name in [
-                    "Farming",
-                    "Trophy Push",
-                    "Derank",
-                    "SGoblin Farm",
-                    "SBarb Farm",
-                    "BB Elixir",
-                    "BB Gold",
-                    "Achievement Farm",
-                ]:
-                    if profile_name in settings["profiles"]:
-                        profiles[profile_name].update(settings["profiles"][profile_name])
-
-            self.profiles = profiles
-
-            # Get current profile (default to Custom if not specified)
-            self.current_profile = settings.get("current_profile", "Custom")
-
-            # Load global settings
-            self.global_reinforcements_enabled = settings.get("reinforcements_enabled", False)
-            self.night_mode = settings.get("night_mode", False)
-            self.overlay_enabled = settings.get("overlay_enabled", False)
-            self.overlay_hide_low_conf = settings.get("overlay_hide_low_conf", False)
-            self.skip_on_th_fail = settings.get("skip_on_th_fail", False)
-            self.use_second_monitor = settings.get("use_second_monitor", False)
-            self.parallel_scanning = settings.get("parallel_scanning", False)
-            self.gpu_scanning = settings.get("gpu_scanning", False)
-
-            # Load global max storage settings
-            self.max_gold_storage_var = tk.StringVar(value=str(settings.get("max_gold_storage", 18000000)))
-            self.max_elixir_storage_var = tk.StringVar(value=str(settings.get("max_elixir_storage", 14000000)))
-            self.max_dark_elixir_storage_var = tk.StringVar(value=str(settings.get("max_dark_elixir_storage", 240000)))
-            self.max_bb_gold_storage_var = tk.StringVar(value=str(settings.get("max_bb_gold_storage", 5000000)))
-            self.max_bb_elixir_storage_var = tk.StringVar(value=str(settings.get("max_bb_elixir_storage", 5000000)))
-
-            # Load queue system settings with defaults
-            if "queue_enabled" not in settings:
-                settings["queue_enabled"] = False
-            if "queue_mode" not in settings:
-                settings["queue_mode"] = "smart"
-            if "smart_mode_config" not in settings:
-                settings["smart_mode_config"] = {
-                    "main_base_mode": "SBarb Farm",
-                    "storage_targets": {
-                        "wait_for_de": False,
-                        "gold_threshold": 100,
-                        "elixir_threshold": 100,
-                        "de_threshold": 100,
-                    },
-                    "bb_auto_select_enabled": True,
-                    "bb_gold_elixir_ratio": 3.0,
-                    "after_bb_behavior": "stop",
-                }
-            if "manual_mode_schedule" not in settings:
-                settings["manual_mode_schedule"] = []
-            if "achievement_farm_end_config" not in settings:
-                settings["achievement_farm_end_config"] = {"enabled": False, "duration_minutes": 20}
-
-            # Load storage presets with defaults
-            if "storage_presets" not in settings:
-                settings["storage_presets"] = {
-                    "main": {
-                        "max_gold_storage": 18000000,
-                        "max_elixir_storage": 14000000,
-                        "max_dark_elixir_storage": 240000,
-                        "max_bb_gold_storage": 5000000,
-                        "max_bb_elixir_storage": 5000000,
-                    },
-                    "alt": {
-                        "max_gold_storage": 18000000,
-                        "max_elixir_storage": 14000000,
-                        "max_dark_elixir_storage": 240000,
-                        "max_bb_gold_storage": 5000000,
-                        "max_bb_elixir_storage": 5000000,
-                    },
-                }
-            if "active_storage_preset" not in settings:
-                settings["active_storage_preset"] = "main"
-
-            return settings
-        except Exception:
-            # Defaults if file doesn't exist or is corrupted
-            hardcoded_profiles = self.get_hardcoded_profiles()
-            profiles = hardcoded_profiles.copy()
-            profiles["Custom"] = {
-                "min_resources": 1200000,
-                "max_th_level": 15,
-                "troop_counts": [7, 8, 0, 0, 0, 0, 0],
-                "auto_pause_enabled": True,
-                "break_interval": 45,
-                "break_duration": 5,
-                "lightning_damage": 300,
-                "ad_target_mode": "level",
-                "attack_side_mode": "random",
-                "queen_ability_timing": 15,
-                "king_ability_timing": 15,
-                "warden_ability_timing": 15,
-                "rc_ability_timing": 15,
-            }
-            # Save initial profiles to file
+        if first_run:
+            settings["profiles"] = profiles
             try:
-                with open("data/bot_settings.json", "w", encoding="utf-8") as f:
-                    json.dump(
-                        {
-                            "profiles": profiles,
-                            "current_profile": "Custom",
-                            "reinforcements_enabled": False,
-                            "night_mode": False,
-                            "use_second_monitor": False,
-                            "queue_enabled": False,
-                            "queue_mode": "smart",
-                            "smart_mode_config": {
-                                "main_base_mode": "SBarb Farm",
-                                "storage_targets": {
-                                    "wait_for_de": False,
-                                    "gold_threshold": 100,
-                                    "elixir_threshold": 100,
-                                    "de_threshold": 100,
-                                },
-                                "bb_auto_select_enabled": True,
-                                "bb_gold_elixir_ratio": 3.0,
-                                "after_bb_behavior": "stop",
-                            },
-                            "manual_mode_schedule": [],
-                            "achievement_farm_end_config": {"enabled": False, "duration_minutes": 20},
-                        },
-                        f,
-                        indent=2,
-                    )
-            except Exception:
-                pass
+                settings_file.save(settings)
+            except OSError as e:
+                print(f"[SETTINGS] Could not create {settings_file.PATH}: {e}")
 
-            self.profiles = profiles
-            self.current_profile = "Custom"
-            self.global_reinforcements_enabled = False
-            self.night_mode = False
-            self.overlay_enabled = False
-            self.overlay_hide_low_conf = False
-            self.skip_on_th_fail = False
-            self.use_second_monitor = False
-            self.parallel_scanning = False
-            self.gpu_scanning = False
+        self.profiles = profiles
+        self.current_profile = settings["current_profile"]
 
-            return {
-                "profiles": profiles,
-                "current_profile": "Custom",
-                "reinforcements_enabled": False,
-                "night_mode": False,
-                "overlay_enabled": False,
-                "overlay_hide_low_conf": False,
-                "min_resources": 1200000,
-                "max_th_level": 15,
-                "troop_counts": [7, 8, 0, 0, 0, 0, 0],
-                "auto_pause_enabled": True,
-                "break_interval": 45,
-                "break_duration": 5,
-                "ad_target_mode": "level",
-                "attack_side_mode": "random",
-                "lightning_damage": 300,
-                "queue_enabled": False,
-                "queue_mode": "smart",
-                "smart_mode_config": {
-                    "main_base_mode": "SBarb Farm",
-                    "storage_targets": {
-                        "wait_for_de": False,
-                        "gold_threshold": 100,
-                        "elixir_threshold": 100,
-                        "de_threshold": 100,
-                    },
-                    "bb_auto_select_enabled": True,
-                    "bb_gold_elixir_ratio": 3.0,
-                    "after_bb_behavior": "stop",
-                },
-                "manual_mode_schedule": [],
-                "achievement_farm_end_config": {"enabled": False, "duration_minutes": 20},
-            }
+        # Load global settings
+        self.global_reinforcements_enabled = settings["reinforcements_enabled"]
+        self.night_mode = settings["night_mode"]
+        self.overlay_enabled = settings.get("overlay_enabled", False)
+        self.overlay_hide_low_conf = settings.get("overlay_hide_low_conf", False)
+        self.skip_on_th_fail = settings.get("skip_on_th_fail", False)
+        self.use_second_monitor = settings["use_second_monitor"]
+        self.parallel_scanning = settings.get("parallel_scanning", False)
+        self.gpu_scanning = settings.get("gpu_scanning", False)
+
+        # Load global max storage settings
+        for key, default in DEFAULT_STORAGE_PRESET.items():
+            setattr(self, f"{key}_var", tk.StringVar(value=str(settings.get(key, default))))
+
+        return settings
 
     def update_settings_from_file(self):
         """Update GUI settings from file without triggering automatic saves"""
         try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                file_settings = json.load(f)
+            file_settings = settings_file.load()
 
             # Temporarily disable automatic saving
             self.is_saving = True
@@ -919,47 +709,40 @@ class SettingsIOMixin:
 
     def save_global_settings(self):
         # Save global settings to JSON
-        try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                file_data = json.load(f)
-        except Exception:
-            file_data = {}
-        file_data["reinforcements_enabled"] = self.global_reinforcements_var.get()
-        file_data["night_mode"] = self.night_mode_var.get()
-        file_data["overlay_enabled"] = self.overlay_enabled_var.get()
-        file_data["overlay_hide_low_conf"] = self.overlay_hide_low_conf_var.get()
-        file_data["skip_on_th_fail"] = self.skip_on_th_fail_var.get()
-        file_data["use_second_monitor"] = self.use_second_monitor_var.get()
-        file_data["parallel_scanning"] = self.achievement_parallel_scan_var.get()
-        file_data["gpu_scanning"] = self.gpu_scanning_var.get()
+        with settings_file.edit() as file_data:
+            file_data["reinforcements_enabled"] = self.global_reinforcements_var.get()
+            file_data["night_mode"] = self.night_mode_var.get()
+            file_data["overlay_enabled"] = self.overlay_enabled_var.get()
+            file_data["overlay_hide_low_conf"] = self.overlay_hide_low_conf_var.get()
+            file_data["skip_on_th_fail"] = self.skip_on_th_fail_var.get()
+            file_data["use_second_monitor"] = self.use_second_monitor_var.get()
+            file_data["parallel_scanning"] = self.achievement_parallel_scan_var.get()
+            file_data["gpu_scanning"] = self.gpu_scanning_var.get()
 
-        # Save queue system settings
-        file_data["queue_enabled"] = self.queue_enabled_var.get()
-        file_data["queue_mode"] = self.queue_mode_var.get()
-        file_data["smart_mode_config"] = {
-            "main_base_mode": self.smart_main_mode_var.get(),
-            "storage_targets": {
-                "wait_for_de": self.smart_wait_de_var.get(),
-                "gold_threshold": int(self.smart_gold_threshold_var.get()),
-                "elixir_threshold": int(self.smart_elixir_threshold_var.get()),
-                "de_threshold": int(self.smart_de_threshold_var.get()),
-            },
-            "bb_auto_select_enabled": self.smart_bb_auto_var.get(),
-            "bb_gold_elixir_ratio": float(self.smart_bb_ratio_var.get()),
-            "after_bb_behavior": self.smart_after_bb_var.get(),
-        }
-        file_data["achievement_farm_end_config"] = {
-            "enabled": self.achievement_end_enabled_var.get(),
-            "duration_minutes": int(self.achievement_end_duration_var.get()),
-        }
+            # Save queue system settings
+            file_data["queue_enabled"] = self.queue_enabled_var.get()
+            file_data["queue_mode"] = self.queue_mode_var.get()
+            file_data["smart_mode_config"] = {
+                "main_base_mode": self.smart_main_mode_var.get(),
+                "storage_targets": {
+                    "wait_for_de": self.smart_wait_de_var.get(),
+                    "gold_threshold": int(self.smart_gold_threshold_var.get()),
+                    "elixir_threshold": int(self.smart_elixir_threshold_var.get()),
+                    "de_threshold": int(self.smart_de_threshold_var.get()),
+                },
+                "bb_auto_select_enabled": self.smart_bb_auto_var.get(),
+                "bb_gold_elixir_ratio": float(self.smart_bb_ratio_var.get()),
+                "after_bb_behavior": self.smart_after_bb_var.get(),
+            }
+            file_data["achievement_farm_end_config"] = {
+                "enabled": self.achievement_end_enabled_var.get(),
+                "duration_minutes": int(self.achievement_end_duration_var.get()),
+            }
 
-        # Save manual mode schedule (if it exists in current settings)
-        current_settings = self.get_settings()
-        if "manual_mode_schedule" in current_settings:
-            file_data["manual_mode_schedule"] = current_settings["manual_mode_schedule"]
-
-        with open("data/bot_settings.json", "w", encoding="utf-8") as f:
-            json.dump(file_data, f, indent=2)
+            # Save manual mode schedule (if it exists in current settings)
+            current_settings = self.get_settings()
+            if "manual_mode_schedule" in current_settings:
+                file_data["manual_mode_schedule"] = current_settings["manual_mode_schedule"]
         self.log_message("Global settings saved.")
         self.global_reinforcements_enabled = self.global_reinforcements_var.get()
         self.night_mode = self.night_mode_var.get()

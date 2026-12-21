@@ -1,9 +1,9 @@
 """The main Tkinter window: BotGUI assembles every panel mixin."""
 
-import json
 import tkinter as tk
 from tkinter import ttk
 
+from coc_bot import settings_file
 from coc_bot.gui.bot_control import BotControlMixin
 from coc_bot.gui.log_panel import LogPanelMixin
 from coc_bot.gui.main_sections import MainSectionsMixin
@@ -41,13 +41,7 @@ class BotGUI(
         self.root.title("Clash of Clans Bot Control Panel")
 
         # Load 2nd monitor setting early (before positioning window)
-        prefer_second_monitor = False
-        try:
-            with open("data/bot_settings.json", "r", encoding="utf-8") as f:
-                settings_data = json.load(f)
-                prefer_second_monitor = settings_data.get("use_second_monitor", False)
-        except Exception:
-            pass
+        prefer_second_monitor = settings_file.load().get("use_second_monitor", False)
 
         # Set window size and position
         window_width = 900

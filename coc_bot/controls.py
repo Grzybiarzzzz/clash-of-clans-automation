@@ -1,19 +1,14 @@
 """Pause, stop and exit controls for hotkeys, the GUI and Discord commands."""
 
-import json
-import os
-import time
-
 import keyboard
 import pyautogui
 
 from coc_bot import runtime
 from coc_bot.connection import stop_connection_monitor
+from coc_bot.discord_commands import CommandReader
 from coc_bot.discord_log import send_discord_debug_log
 
-# Discord control integration
-last_settings_check = 0
-settings_check_interval = 1.0  # Check every second
+DISCORD_POLL_MS = 1000
 
 
 # Register pause callback to update main.py's global paused variable
@@ -110,57 +105,44 @@ def exit_app():
     runtime.root.quit()
 
 
-def check_discord_commands():
+def start_discord_command_polling():
+    """Carry out commands from the Discord controller, checking once a second on the GUI thread.
+
+    Polling belongs to the GUI thread, not the bot loop: "start" arrives while no loop is running.
     """
-    Check for Discord commands by monitoring bot_settings.json file.
-    This allows the main bot to respond to Discord controller commands.
-    """
-    global last_settings_check
-    current_time = time.time()
-    if current_time - last_settings_check < settings_check_interval:
+    reader = CommandReader()
+
+    def poll():
+        try:
+            for command in reader.new_commands():
+                run_discord_command(command)
+        except Exception as e:
+            print(f"Error checking Discord commands: {e}")
+        runtime.root.after(DISCORD_POLL_MS, poll)
+
+    runtime.root.after(DISCORD_POLL_MS, poll)
+
+
+def run_discord_command(command):
+    """Carry out one command. Commands that do not fit the current state are ignored."""
+    action = command["action"]
+    gui = runtime.gui
+
+    if action == "start" and not gui.bot_running:
+        gui.start_bot()
+    elif action == "stop" and gui.bot_running:
+        runtime.running = False
+        runtime.paused = True
+        gui.stop_bot()
+    elif action in ("pause", "resume") and gui.bot_running and gui.bot_paused != (action == "pause"):
+        gui.toggle_pause()
+        runtime.paused = gui.bot_paused
+    elif action == "set":
+        # The same path as a change made in the web panel: the GUI applies and saves it
+        runtime.state_manager.set(command["key"], command["value"])
+    else:
+        print(f"[DISCORD] Ignoring '{action}': it does not apply to the current state")
         return
-    last_settings_check = current_time
-    try:
-        # Check if bot_settings.json exists and has been modified
-        if not os.path.exists("bot_settings.json"):
-            return
-        # Load current settings from file
-        with open("bot_settings.json", "r", encoding="utf-8") as f:
-            file_settings = json.load(f)
-        # Check for Discord control flags
-        discord_running = file_settings.get("discord_running", None)
-        discord_paused = file_settings.get("discord_paused", None)
-        # Only apply Discord commands if the flags actually exist in the file
-        if discord_running is not None and discord_paused is not None:
-            # Apply Discord commands
-            if discord_running and not runtime.gui.bot_running:
-                runtime.gui.bot_running = True
-                runtime.gui.bot_paused = False
-                runtime.paused = False
-                runtime.running = True
-                runtime.gui.log_message("Bot started via Discord command")
-                print("Bot started via Discord command")
-                runtime.root.after(0, update_status)
-            elif not discord_running and runtime.gui.bot_running:
-                runtime.gui.bot_running = False
-                runtime.gui.bot_paused = True
-                runtime.paused = True
-                runtime.running = False
-                runtime.gui.log_message("Bot stopped via Discord command")
-                print("Bot stopped via Discord command")
-                runtime.root.after(0, update_status)
-            elif discord_running and runtime.gui.bot_running:
-                if discord_paused and not runtime.gui.bot_paused:
-                    runtime.gui.bot_paused = True
-                    runtime.paused = True
-                    runtime.gui.log_message("Bot paused via Discord command")
-                    print("Bot paused via Discord command")
-                    runtime.root.after(0, update_status)
-                elif not discord_paused and runtime.gui.bot_paused:
-                    runtime.gui.bot_paused = False
-                    runtime.paused = False
-                    runtime.gui.log_message("Bot resumed via Discord command")
-                    print("Bot resumed via Discord command")
-                    runtime.root.after(0, update_status)
-    except Exception as e:
-        print(f"Error checking Discord commands: {e}")
+
+    print(f"[DISCORD] Carried out: {command}")
+    gui.log_message(f"Discord command: {action}")

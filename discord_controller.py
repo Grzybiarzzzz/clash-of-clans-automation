@@ -1,26 +1,24 @@
 import discord
 from discord.ext import commands
-import json
-import os
 import time
 from datetime import datetime
 import requests
 import config
+from coc_bot import discord_commands, settings_file
 
 # Bot configuration
 DISCORD_TOKEN = getattr(config, "DISCORD_TOKEN", None)
 AUTHORIZED_USERS = getattr(config, "AUTHORIZED_USERS", [])
 CONTROL_CHANNEL_ID = getattr(config, "CONTROL_CHANNEL_ID", None)
 
-# Global bot state
+# What was last requested through Discord. The bot itself may have been started, stopped or
+# paused from its own window since, so commands are always passed on.
 bot_state = {"running": False, "paused": True, "loop_count": 0, "start_time": None, "last_status": "STOPPED"}
 
 # Settings that can be changed remotely
 remote_settings = {
     "min_resources": 2000000,
     "max_th_level": 13,
-    "edrag_count": 9,
-    "balloon_count": 2,
     "auto_pause_enabled": False,
     "break_interval": 45,
     "break_duration": 5,
@@ -39,71 +37,15 @@ def is_authorized(ctx):
     return ctx.author.id in AUTHORIZED_USERS
 
 
-def save_settings():
-    """Save current settings to bot_settings.json"""
-    try:
-        # Load existing settings first
-        existing_settings = {}
-        if os.path.exists("data/bot_settings.json"):
-            with open("data/bot_settings.json", "r") as f:
-                existing_settings = json.load(f)
-
-        # Only update with remote settings if they were explicitly changed
-        # Don't overwrite existing settings with defaults
-        for key, value in remote_settings.items():
-            if key not in existing_settings:
-                existing_settings[key] = value
-
-        # Add Discord control flags
-        existing_settings["discord_running"] = bot_state["running"]
-        existing_settings["discord_paused"] = bot_state["paused"]
-
-        with open("data/bot_settings.json", "w") as f:
-            json.dump(existing_settings, f, indent=2)
-        return True
-    except Exception as e:
-        print(f"Error saving settings: {e}")
-        return False
-
-
-def save_single_setting(setting_name, value):
-    """Save a single setting without affecting other settings"""
-    try:
-        # Load existing settings first
-        existing_settings = {}
-        if os.path.exists("data/bot_settings.json"):
-            with open("data/bot_settings.json", "r") as f:
-                existing_settings = json.load(f)
-
-        # Update only the specific setting
-        existing_settings[setting_name] = value
-
-        # Add Discord control flags (preserve existing ones)
-        existing_settings["discord_running"] = bot_state["running"]
-        existing_settings["discord_paused"] = bot_state["paused"]
-
-        with open("data/bot_settings.json", "w") as f:
-            json.dump(existing_settings, f, indent=2)
-        return True
-    except Exception as e:
-        print(f"Error saving setting: {e}")
-        return False
-
-
 def load_settings():
-    """Load settings from bot_settings.json"""
-    try:
-        with open("data/bot_settings.json", "r") as f:
-            loaded_settings = json.load(f)
-            # Only update remote settings with values that exist in the file
-            # Don't overwrite our defaults with file values
-            for key, value in loaded_settings.items():
-                if key in remote_settings:
-                    remote_settings[key] = value
-        return True
-    except Exception as e:
-        print(f"Error loading settings: {e}")
-        return False
+    """Load the current value of every remote setting from the bot's settings file"""
+    settings = settings_file.load()
+    profile = settings.get("profiles", {}).get(settings.get("current_profile"), {})
+    for key in remote_settings:
+        # reinforcements_enabled is a global setting, the others belong to the current profile
+        source = settings if key == "reinforcements_enabled" else profile
+        if key in source:
+            remote_settings[key] = source[key]
 
 
 def send_discord_debug_log(message, level="INFO"):
@@ -169,24 +111,18 @@ async def start_bot(ctx):
         send_discord_debug_log(f"Unauthorized start attempt by {ctx.author.name} ({ctx.author.id})", "WARNING")
         return
 
-    if bot_state["running"]:
-        await ctx.send("⚠️ Bot is already running!")
-        send_discord_debug_log(f"Start command ignored - bot already running by {ctx.author.name}", "WARNING")
-        return
-
     bot_state["running"] = True
     bot_state["paused"] = False
     bot_state["start_time"] = time.time()
     bot_state["last_status"] = "RUNNING"
 
-    # Update bot_settings.json to signal the main bot
-    save_settings()
+    discord_commands.send("start")
 
     send_discord_debug_log(f"Bot started by {ctx.author.name}")
 
     embed = discord.Embed(
-        title="🚀 Bot Started",
-        description="The Clash of Clans bot is now running!",
+        title="🚀 Start Requested",
+        description="The bot starts after its 3 second countdown.",
         color=discord.Color.green(),
         timestamp=datetime.now(),
     )
@@ -204,23 +140,17 @@ async def stop_bot(ctx):
         send_discord_debug_log(f"Unauthorized stop attempt by {ctx.author.name} ({ctx.author.id})", "WARNING")
         return
 
-    if not bot_state["running"]:
-        await ctx.send("⚠️ Bot is not running!")
-        send_discord_debug_log(f"Stop command ignored - bot not running by {ctx.author.name}", "WARNING")
-        return
-
     bot_state["running"] = False
     bot_state["paused"] = True
     bot_state["last_status"] = "STOPPED"
 
-    # Update bot_settings.json to signal the main bot
-    save_settings()
+    discord_commands.send("stop")
 
     send_discord_debug_log(f"Bot stopped by {ctx.author.name}")
 
     embed = discord.Embed(
-        title="⏹️ Bot Stopped",
-        description="The Clash of Clans bot has been stopped.",
+        title="⏹️ Stop Requested",
+        description="The bot stops within a second or two.",
         color=discord.Color.red(),
         timestamp=datetime.now(),
     )
@@ -238,27 +168,16 @@ async def pause_bot(ctx):
         send_discord_debug_log(f"Unauthorized pause attempt by {ctx.author.name} ({ctx.author.id})", "WARNING")
         return
 
-    if not bot_state["running"]:
-        await ctx.send("⚠️ Bot is not running!")
-        send_discord_debug_log(f"Pause command ignored - bot not running by {ctx.author.name}", "WARNING")
-        return
-
-    if bot_state["paused"]:
-        await ctx.send("⚠️ Bot is already paused!")
-        send_discord_debug_log(f"Pause command ignored - bot already paused by {ctx.author.name}", "WARNING")
-        return
-
     bot_state["paused"] = True
     bot_state["last_status"] = "PAUSED"
 
-    # Update bot_settings.json to signal the main bot
-    save_settings()
+    discord_commands.send("pause")
 
     send_discord_debug_log(f"Bot paused by {ctx.author.name}")
 
     embed = discord.Embed(
-        title="⏸️ Bot Paused",
-        description="The Clash of Clans bot has been paused.",
+        title="⏸️ Pause Requested",
+        description="The bot pauses after its current attack.",
         color=discord.Color.orange(),
         timestamp=datetime.now(),
     )
@@ -276,27 +195,16 @@ async def resume_bot(ctx):
         send_discord_debug_log(f"Unauthorized resume attempt by {ctx.author.name} ({ctx.author.id})", "WARNING")
         return
 
-    if not bot_state["running"]:
-        await ctx.send("⚠️ Bot is not running! Use `!start` to start it.")
-        send_discord_debug_log(f"Resume command ignored - bot not running by {ctx.author.name}", "WARNING")
-        return
-
-    if not bot_state["paused"]:
-        await ctx.send("⚠️ Bot is not paused!")
-        send_discord_debug_log(f"Resume command ignored - bot not paused by {ctx.author.name}", "WARNING")
-        return
-
     bot_state["paused"] = False
     bot_state["last_status"] = "RUNNING"
 
-    # Update bot_settings.json to signal the main bot
-    save_settings()
+    discord_commands.send("resume")
 
     send_discord_debug_log(f"Bot resumed by {ctx.author.name}")
 
     embed = discord.Embed(
-        title="▶️ Bot Resumed",
-        description="The Clash of Clans bot has been resumed.",
+        title="▶️ Resume Requested",
+        description="The bot resumes within a second or two.",
         color=discord.Color.green(),
         timestamp=datetime.now(),
     )
@@ -384,19 +292,15 @@ async def set_setting(ctx, setting_name: str, value):
         else:
             remote_settings[setting_name] = value
 
-        # Save to file using single setting save to avoid overwriting other settings
-        if save_single_setting(setting_name, remote_settings[setting_name]):
-            send_discord_debug_log(f"Setting '{setting_name}' changed to '{value}' by {ctx.author.name}")
-            embed = discord.Embed(
-                title="✅ Setting Updated",
-                description=f"**{setting_name}** has been set to **{value}**",
-                color=discord.Color.green(),
-                timestamp=datetime.now(),
-            )
-            await ctx.send(embed=embed)
-        else:
-            await ctx.send("❌ Failed to save setting to file.")
-            send_discord_debug_log(f"Failed to save setting '{setting_name}' to file", "ERROR")
+        discord_commands.send("set", key=setting_name, value=remote_settings[setting_name])
+        send_discord_debug_log(f"Setting '{setting_name}' changed to '{value}' by {ctx.author.name}")
+        embed = discord.Embed(
+            title="✅ Setting Sent",
+            description=f"**{setting_name}** = **{value}**, applied if the bot application is open",
+            color=discord.Color.green(),
+            timestamp=datetime.now(),
+        )
+        await ctx.send(embed=embed)
 
     except ValueError:
         await ctx.send(f"❌ Invalid value for {setting_name}. Expected {type(remote_settings[setting_name]).__name__}.")

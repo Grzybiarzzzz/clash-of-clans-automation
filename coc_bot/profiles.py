@@ -1,29 +1,17 @@
 """Profile selection and automatic switching based on storage levels."""
 
-import json
-
-from coc_bot import runtime
+from coc_bot import runtime, settings_file
 from coc_bot.discord_log import send_discord_debug_log
 
 
 def get_global_reinforcements_enabled():
-    """Get the global reinforcements enabled setting from bot_settings.json"""
-    try:
-        with open("bot_settings.json", "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data.get("reinforcements_enabled", False)
-    except Exception:
-        return False
+    """Get the global reinforcements enabled setting from the settings file"""
+    return settings_file.load().get("reinforcements_enabled", False)
 
 
 def get_global_skip_on_th_fail():
-    """Get the global skip on town hall detection fail setting from bot_settings.json"""
-    try:
-        with open("bot_settings.json", "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data.get("skip_on_th_fail", False)
-    except Exception:
-        return False
+    """Get the global skip on town hall detection fail setting from the settings file"""
+    return settings_file.load().get("skip_on_th_fail", False)
 
 
 def find_best_matching_profile(gold, elixir, dark_elixir=None):
@@ -156,7 +144,7 @@ def auto_switch_profile_if_needed(gold, elixir, dark_elixir=None):
 
             # Switch profile
             runtime.gui.profile_var.set(profile_name)
-            runtime.gui.apply_profile(silent=True)
+            runtime.gui.apply_current_profile(silent=True)
 
             return True
         return False

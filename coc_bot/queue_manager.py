@@ -34,6 +34,16 @@ def get_village_for_mode(mode_name: str) -> str:
         raise ValueError(f"Unknown mode: {mode_name}")
 
 
+def schedule_with_task(schedule: List[Dict], task: Dict, index: Optional[int] = None) -> List[Dict]:
+    """A copy of ``schedule`` with ``task`` at ``index``, or added at the end when ``index`` is None.
+
+    The original stays as it is, so the result can be validated before it is used.
+    """
+    if index is None:
+        return [*schedule, task]
+    return [task if i == index else existing for i, existing in enumerate(schedule)]
+
+
 class QueueManager:
     """
     Manages queue state and execution logic for both Smart and Manual modes.

@@ -2,9 +2,11 @@
 REST API endpoints for bot control.
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
+
+from coc_bot import records
 
 
 router = APIRouter(prefix="/api", tags=["api"])
@@ -61,3 +63,10 @@ async def update_settings(request: Request, settings: Dict[str, Any]) -> Dict[st
     state = request.app.state.bot_state
     state.update(settings)
     return {"status": "updated"}
+
+
+@router.get("/stats/history")
+def get_stats_history(days: Optional[int] = Query(default=None, ge=1, le=36500)) -> Dict[str, Any]:
+    """Attacks, loot and attack durations per day or week; ``days`` limits it to the most recent days."""
+    # Not async: FastAPI then reads the files on a worker thread instead of the event loop
+    return records.history(days)

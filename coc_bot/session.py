@@ -1,10 +1,10 @@
 """Per-session bookkeeping: loot records, scheduled breaks and auto-pause."""
 
-import os
 import random
 import time
+from datetime import datetime
 
-from coc_bot import runtime
+from coc_bot import records, runtime
 from coc_bot.controls import update_status
 from coc_bot.discord_log import send_discord_debug_log
 from coc_bot.storages import (
@@ -18,41 +18,24 @@ def save_loot_data(loot_data, loop_count):
     """
     Save loot data to a CSV file for tracking.
     """
-    import csv
-    from datetime import datetime
-
-    filename = "data/loot_tracking.csv"
-    file_exists = os.path.exists(filename)
+    # Dark elixir is worth more
+    total_loot = loot_data["gold"] + loot_data["elixir"] + (loot_data["dark_elixir"] * 100)
 
     try:
-        with open(filename, "a", newline="", encoding="utf-8") as csvfile:
-            fieldnames = ["timestamp", "attack_number", "gold", "elixir", "dark_elixir", "total_loot"]
-            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-
-            # Write header if file is new
-            if not file_exists:
-                writer.writeheader()
-
-            # Calculate total loot value
-            total_loot = (
-                loot_data["gold"] + loot_data["elixir"] + (loot_data["dark_elixir"] * 100)
-            )  # Dark elixir worth more
-
-            # Write loot data
-            writer.writerow(
-                {
-                    "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "attack_number": loop_count,
-                    "gold": loot_data["gold"],
-                    "elixir": loot_data["elixir"],
-                    "dark_elixir": loot_data["dark_elixir"],
-                    "total_loot": total_loot,
-                }
-            )
-
-        print(f"Loot data saved to {filename}")
-        runtime.gui.log_message(f"Loot data saved to {filename}")
-
+        records.append_row(
+            records.LOOT_CSV,
+            records.LOOT_COLUMNS,
+            [
+                datetime.now().strftime(records.TIMESTAMP_FORMAT),
+                loop_count,
+                loot_data["gold"],
+                loot_data["elixir"],
+                loot_data["dark_elixir"],
+                total_loot,
+            ],
+        )
+        print(f"Loot data saved to {records.LOOT_CSV}")
+        runtime.gui.log_message(f"Loot data saved to {records.LOOT_CSV}")
     except Exception as e:
         print(f"Error saving loot data: {e}")
         runtime.gui.log_message(f"Error saving loot data: {e}")
@@ -74,8 +57,12 @@ def schedule_next_break():
     return time.time() + interval_seconds
 
 
-def check_auto_pause():
-    """Check if auto-pause condition is met and pause bot if needed"""
+def check_auto_pause(track_storages=True):
+    """Check if auto-pause condition is met and pause bot if needed
+
+    ``track_storages=False`` keeps the storage reading out of the "same resources three times"
+    check: for attacks that already recorded theirs, or that are not expected to bring loot.
+    """
 
     settings = runtime.gui.get_settings()
     auto_pause_mode = settings.get("auto_pause_mode", "manual")
@@ -158,7 +145,7 @@ def check_auto_pause():
         else:
             # Check main base storages
             # Note: track_resources is called internally by read_own_base_storages()
-            storages = read_own_base_storages()
+            storages = read_own_base_storages(track=track_storages)
             if storages["success"]:
                 # Check if 3-consecutive-same-readings triggered a pause
                 if check_and_pause_if_storages_full(base_type="main_base"):

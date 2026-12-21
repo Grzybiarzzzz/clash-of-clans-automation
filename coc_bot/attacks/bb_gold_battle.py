@@ -1,6 +1,5 @@
 """Builder Base gold battle steps: troop deployment, star monitoring, ending the battle and bookkeeping."""
 
-import os
 import random
 import time
 from datetime import datetime
@@ -9,7 +8,7 @@ import keyboard
 import pyautogui
 
 import config
-from coc_bot import runtime
+from coc_bot import records, runtime
 from coc_bot.discord_log import send_discord_debug_log
 from coc_bot.humanized_input import fast_click, human_like_move_click
 from coc_bot.input.win32 import turbo_fast_click, turbo_move_cursor
@@ -676,25 +675,20 @@ def save_bb_gold_attack_duration(context):
         "baby_dragons": "Baby Dragons",
     }.get(troop_mode, troop_mode)
 
-    csv_file = "data/bb_gold_time.csv"
-    file_exists = os.path.exists(csv_file)
+    csv_file = records.BB_GOLD_CSV
 
     try:
-        import csv
-
-        with open(csv_file, "a", newline="") as f:
-            writer = csv.writer(f)
-            if not file_exists:
-                writer.writerow(["Loop #", "Duration (seconds)", "Stars", "Troop Mode", "Timestamp"])
-            writer.writerow(
-                [
-                    bb_gold_attack_count + 1,
-                    f"{attack_duration:.2f}",
-                    stars,
-                    troop_mode_display,
-                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                ]
-            )
+        records.append_row(
+            csv_file,
+            records.BB_GOLD_COLUMNS,
+            [
+                bb_gold_attack_count + 1,
+                f"{attack_duration:.2f}",
+                stars,
+                troop_mode_display,
+                datetime.now().strftime(records.TIMESTAMP_FORMAT),
+            ],
+        )
         print(
             f"[BB GOLD] Attack duration: {attack_duration:.2f}s, {stars} stars, mode: {troop_mode_display} (saved to {csv_file})"
         )

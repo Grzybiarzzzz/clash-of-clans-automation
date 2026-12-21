@@ -175,11 +175,14 @@ def _percent(value, maximum):
     return min(100, int((value / maximum) * 100)) if maximum > 0 else 0
 
 
-def read_own_base_storages():
+def read_own_base_storages(track=True):
     """
     Read own base storage percentages (Gold, Elixir, Dark Elixir).
     Reads the absolute values from the BASE_*_REGION coordinates, then calculates
     percentages based on the max_storage settings.
+
+    Args:
+        track (bool): Count this reading in the "no loot gained over 3 attacks" check
 
     Returns:
         dict: {
@@ -233,8 +236,9 @@ def read_own_base_storages():
         )
 
         # Track resources for 3-consecutive-same-readings detection (fallback safety)
-        track_resources(values["gold"], values["elixir"], values["dark_elixir"], base_type="main_base")
-        check_and_pause_if_storages_full(base_type="main_base")
+        if track:
+            track_resources(values["gold"], values["elixir"], values["dark_elixir"], base_type="main_base")
+            check_and_pause_if_storages_full(base_type="main_base")
 
         return result
 

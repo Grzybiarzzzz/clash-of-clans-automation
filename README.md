@@ -37,7 +37,7 @@ The bot reads the game screen, decides whether a base meets the selected criteri
 - **Desktop controls:** Tkinter settings, status, logs, and plots.
 - **Web controls:** Vue dashboard and settings with FastAPI endpoints and WebSocket state updates.
 - **Diagnostics:** detection overlays with bounding boxes and match scores, screenshot helpers, and optional Discord monitoring.
-- **Statistics:** local CSV records for loot, trophies, and attack timing.
+- **Statistics:** local CSV records for loot and attack timing, charted per day or week in the web panel.
 
 Template-match scores express similarity to reference images; they are not calibrated probabilities.
 
@@ -132,11 +132,12 @@ The code is organised by responsibility (vision, input, attack routines, GUI pan
 | `coc_bot/bot_state.py` | Observable state and change notifications for the web layer |
 | `coc_bot/queue_manager.py` | Mode sequencing and switching |
 | `coc_bot/visualization_overlay.py` | Detection overlays |
-| `coc_bot/` (other modules) | Profiles, storages, session records, connection recovery and interrupts, Discord logging |
+| `coc_bot/settings_file.py`, `coc_bot/records.py` | The only readers and writers of the settings file and of the CSV records |
+| `coc_bot/` (other modules) | Profiles, storages, session bookkeeping, connection recovery and interrupts, Discord logging and commands |
 | `web/` | FastAPI, WebSocket, and Vue frontend |
 | `screenshots/reference/` | Visual matching templates |
-| `tools/` | Calibration and diagnostic utilities; `tools/ocr/replay_corpus.py` measures the digit reader on saved crops |
-| `tests/` | Import, geometry, GUI composition, state, API, and WebSocket tests; digit reading, storage and attack-flow tests on synthetic frames |
+| `tools/` | Calibration and diagnostic utilities; `tools/ocr/replay_corpus.py` measures the digit reader on saved crops, and `tools/sim/` [runs the bot against saved screens](tools/sim/README.md) |
+| `tests/` | Import, geometry, GUI composition, state, API, and WebSocket tests; digit reading, storage and attack-flow tests on synthetic frames; whole attacks in the simulator |
 
 For linting and the tests, which run on any platform:
 
@@ -146,4 +147,4 @@ ruff check .
 python -m pytest tests -q
 ```
 
-The tests stub the Windows-only input libraries. They cover imports of every module, undefined names, the pure geometry and line-merging helpers, the GUI composition, and the state and web layers. They do not exercise live gameplay, screen capture, or Windows input. Calibration and diagnostic scripts under `tools/` are separate interactive utilities and may capture the screen or send input.
+The tests stub the Windows-only input libraries. They cover imports of every module, undefined names, the pure geometry and line-merging helpers, settings, records, queues, the GUI composition, and the state and web layers. A session simulator also plays whole attacks through the real main loop on synthetic screens. None of this exercises live gameplay, screen capture, or Windows input. The chart arithmetic of the web panel has its own tests: `npm test` in `web/frontend`. Calibration and diagnostic scripts under `tools/` are separate interactive utilities and may capture the screen or send input.

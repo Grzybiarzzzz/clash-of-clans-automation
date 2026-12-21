@@ -41,6 +41,6 @@ def test_gui_exposes_the_methods_the_bot_calls():
         assert callable(getattr(BotGUI, name)), name
 
 
-def test_all_mixins_contribute_109_methods_in_total():
+def test_all_mixins_contribute_111_methods_in_total():
     total = sum(len(own_methods(cls)) for cls in [BotGUI, *BotGUI.__bases__])
-    assert total == 109
+    assert total == 111

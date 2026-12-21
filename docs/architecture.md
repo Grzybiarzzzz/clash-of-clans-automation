@@ -32,7 +32,7 @@ The input module generates curved pointer paths and variable action timing.
 
 ## Diagnostics and records
 
-CSV outputs record statistics separately from runtime settings. The interface plots selected records, while optional Discord integrations expose monitoring and control outside the desktop. Credentials stay in a local configuration file.
+CSV outputs record statistics separately from runtime settings. One module, `coc_bot/records.py`, defines the files and their columns for the routines that write them and the interfaces that read them; `coc_bot/settings_file.py` does the same for the settings, replacing the file in one step so that no reader sees half of it. Both interfaces plot the records, while optional Discord integrations expose monitoring and control outside the desktop. Credentials stay in a local configuration file.
 
 Reference images are functional matching assets. Selected diagnostic captures illustrate the algorithms in the computer-vision walkthrough; raw activity logs remain separate.
 
@@ -40,8 +40,10 @@ Reference images are functional matching assets. Selected diagnostic captures il
 
 Screen observation (`coc_bot/vision/`), input (`coc_bot/input/`), attack routines (`coc_bot/attacks/`), and application startup (`coc_bot/app.py`) live in separate modules. They still communicate through module-level session state in `coc_bot/runtime.py`, and the attack routines call detection and input functions directly.
 
-Every detector now captures the screen through one function, `coc_bot.vision.capture.grab`, whose source can be replaced. Tests use that to show the detectors prepared frames, and a detector that checks several regions can freeze one capture and crop from it. The next structural step would be doing the same for the input device, so that recorded sessions can be replayed through the decision logic without controlling a live desktop.
+Every detector now captures the screen through one function, `coc_bot.vision.capture.grab`, whose source can be replaced. Tests use that to show the detectors prepared frames, and a detector that checks several regions can freeze one capture and crop from it.
+
+The [session simulator](../tools/sim/README.md) builds on that: it shows the bot a set of screens, takes over the mouse, the keyboard, and the clock, and runs the unchanged main loop. Input and time are replaced from outside, module by module, so the code that runs on Windows contains nothing that exists only for the simulator. The next structural step would be passing the screen, the input device, and the clock to the routines explicitly.
 
 The connection monitor runs on its own thread. When it sees the connection-lost dialog it interrupts the bot thread, which abandons its routine at the next capture or click and starts a new cycle once the game is back, instead of both threads clicking at once.
 
-The tests cover imports, the pure geometry helpers, the GUI composition, the shared-state and web components, and, on synthetic frames, digit reading, storage checks, and how the loop counts skips and recovers from a lost connection. End-to-end behavior still depends on validation on Windows with the intended game layout.
+The tests cover imports, the pure geometry helpers, the GUI composition, the shared-state and web components, and, on synthetic frames, digit reading, storage checks, how the loop counts skips and recovers from a lost connection, and whole simulated attacks. End-to-end behavior still depends on validation on Windows with the intended game layout.
