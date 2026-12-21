@@ -57,8 +57,11 @@ def schedule_next_break():
     return time.time() + interval_seconds
 
 
-def check_auto_pause():
+def check_auto_pause(track_storages=True):
     """Check if auto-pause condition is met and pause bot if needed
+
+    ``track_storages=False`` keeps the storage reading out of the "same resources three times"
+    check: for attacks that already recorded theirs, or that are not expected to bring loot.
     """
 
     settings = runtime.gui.get_settings()
@@ -142,7 +145,7 @@ def check_auto_pause():
         else:
             # Check main base storages
             # Note: track_resources is called internally by read_own_base_storages()
-            storages = read_own_base_storages()
+            storages = read_own_base_storages(track=track_storages)
             if storages["success"]:
                 # Check if 3-consecutive-same-readings triggered a pause
                 if check_and_pause_if_storages_full(base_type="main_base"):

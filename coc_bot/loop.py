@@ -74,7 +74,10 @@ def _recover_from_end_screen(return_home_pos):
 
 
 def _start_search(bb_elixir_mode, bb_gold_mode):
-    """Start searching for an opponent: Builder Base search with load retries, or the Home Village attack buttons."""
+    """Start searching for an opponent: Builder Base search with load retries, or the Home Village attack buttons.
+
+    Returns False when no Builder Base opponent loaded, so there is nothing to attack.
+    """
     if bb_elixir_mode or bb_gold_mode:
         # Builder Base modes - skip main base search/attack buttons
         if bb_elixir_mode:
@@ -141,8 +144,7 @@ def _start_search(bb_elixir_mode, bb_gold_mode):
                             f"{mode_name}: Base load failed after {config.BB_LOAD_MAX_RETRIES} retries - skipping",
                             "ERROR",
                         )
-                        # Skip to next search iteration - don't proceed with attack
-                        continue
+                        return False
         # BB Gold mode doesn't need any clicks here - state machine handles everything internally
     else:
         # Main base modes only - click main base search and attack buttons
@@ -170,6 +172,7 @@ def _start_search(bb_elixir_mode, bb_gold_mode):
         human_like_move_click(x_coord, y_coord)
 
         print(f"After click, mouse position: {pyautogui.position()}")
+    return True
 
 
 def _wait_for_next_base(timeout=30):
@@ -237,6 +240,7 @@ def _run_evaluated_attack_cycle(sgoblin_farm_mode):
         runtime.attacked_bases += 1
         send_discord_debug_log(f"{label} {runtime.loop_count} completed successfully")
         runtime.root.after(0, lambda: runtime.gui.update_skipped_stats(runtime.skipped_bases, runtime.attacked_bases))
+        check_auto_pause(track_storages=False)  # the attack already recorded its storage reading
         break  # start a new attack cycle
 
 
@@ -414,7 +418,8 @@ def _run_attack_cycles():
 
             # Skip-based fast modes (no evaluation): derank, sgoblin, sbarb, bb modes, achievement
             # Use BB-specific search button for BB Elixir mode (BB Gold uses state machine)
-            _start_search(bb_elixir_mode, bb_gold_mode)
+            if not _start_search(bb_elixir_mode, bb_gold_mode):
+                continue  # nothing to attack - search again
             # No fixed delay needed - OCR and base detection will handle timing
 
             # 2. Fast attack modes (no evaluation) - handle immediately and skip evaluation loop
@@ -431,6 +436,7 @@ def _run_attack_cycles():
                     runtime.gui.log_message(f"Derank attack {runtime.loop_count} completed")
                     runtime.attacked_bases += 1
                     send_discord_debug_log(f"Derank attack {runtime.loop_count} completed")
+                    check_auto_pause(track_storages=False)  # deranking brings no loot
                 continue  # Skip to next attack cycle immediately
 
             elif sbarb_farm_mode:
