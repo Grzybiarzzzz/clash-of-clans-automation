@@ -116,7 +116,7 @@ def derank_loop(bot, monkeypatch):
     bot.get_settings.return_value = {"derank_mode": True, "current_profile": "Derank"}
     monkeypatch.setattr(runtime, "break_time", None)
     monkeypatch.setattr(runtime, "queue_manager", None)
-    for name in ("check_discord_commands", "overlay_clear", "_start_search"):
+    for name in ("overlay_clear", "_start_search"):
         monkeypatch.setattr(loop, name, lambda *a, **k: None)
     for name in ("fast_click", "click_in_square", "humanized_sleep"):
         monkeypatch.setattr(loop, name, lambda *a, **k: None)

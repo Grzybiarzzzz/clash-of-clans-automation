@@ -12,7 +12,13 @@ import config
 from coc_bot import runtime
 from coc_bot.bot_state import BotStateManager
 from coc_bot.connection import start_connection_monitor
-from coc_bot.controls import exit_app, on_pause_from_web, stop_bot, toggle_pause
+from coc_bot.controls import (
+    exit_app,
+    on_pause_from_web,
+    start_discord_command_polling,
+    stop_bot,
+    toggle_pause,
+)
 from coc_bot.gui.window import BotGUI
 from coc_bot.loop import gui_run_bot
 from coc_bot.overlay import clear_overlay_hotkey, save_overlay_screenshot_hotkey
@@ -33,6 +39,9 @@ def main():
     # The PyAutoGUI corner failsafe is deliberately disabled; F2 and ESC are the stop controls
     pyautogui.FAILSAFE = False
     print("PyAutoGUI corner failsafe is disabled; use F2 to stop or ESC to exit")
+
+    # Settings, statistics and the web state are stored here; a fresh clone does not have it
+    os.makedirs("data", exist_ok=True)
 
     # Create GUI
     runtime.root = tk.Tk()
@@ -125,6 +134,8 @@ def main():
     print("=" * 70)
     load_bb_gold_templates()
     print("=" * 70 + "\n")
+
+    start_discord_command_polling()
 
     # Start connection monitor (checks for connection lost every 5 seconds)
     print("=" * 70)

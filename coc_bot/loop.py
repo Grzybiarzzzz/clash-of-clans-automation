@@ -16,7 +16,7 @@ from coc_bot.attacks.normal import perform_normal_attack
 from coc_bot.attacks.sbarb_farm import handle_sbarb_farm_mode
 from coc_bot.attacks.sgoblin_farm import perform_sgoblin_farm_attack
 from coc_bot.connection import reconnect_in_progress
-from coc_bot.controls import check_discord_commands, release_held_inputs, update_status
+from coc_bot.controls import release_held_inputs, update_status
 from coc_bot.discord_log import send_discord_debug_log
 from coc_bot.humanized_input import fast_click, human_like_move_click, humanized_sleep
 from coc_bot.input.camera import click_in_square
@@ -304,9 +304,6 @@ def main_loop():
 def _run_attack_cycles():
     # Each iteration covers one full attack cycle
     while runtime.running:
-        # Check for Discord commands
-        check_discord_commands()
-
         # Check if GUI wants to stop
         if not runtime.gui.bot_running:
             runtime.running = False
